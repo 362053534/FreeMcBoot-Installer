@@ -595,7 +595,7 @@ int InitializeUI(int BufferFont)
 
     DEBUG_PRINTF("InitializeUI: language is: %u\n", language);
 
-    if (GetConsoleRegion() == CONSOLE_REGION_JAPAN) {
+    if (GetConsoleRegion() == CONSOLE_REGION_JAPAN || GetConsoleRegion() == CONSOLE_REGION_CHINA) {
         SelectButton = PAD_CIRCLE;
         CancelButton = PAD_CROSS;
     } else {

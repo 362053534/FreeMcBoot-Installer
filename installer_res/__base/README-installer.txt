@@ -62,7 +62,6 @@ The content of folders is not user-customizable, unless otherwise specified.
 
 /INSTALL		- Installation files
 	/APPS		- (User-customizable) Contains files/folders that will be copied to the APPS folder on the memory card
-	/APPS-HDD	- (User-customizable) Contains files/folders that will be copied to the PP.FHDB.APPS partition on the HDD unit.
 	/BOOT		- (User-customizable) Contains files/folders that will be copied to the BOOT folder on the memory card
 	/BOOT-HDD	- (User-customizable) Contains files/folders that will be copied to hdd0:__sysconf/FMCB on the HDD unit.
 	/SYS-CONF	- System configuration files

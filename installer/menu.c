@@ -899,43 +899,6 @@ void DisplayOutOfSpaceMessage(unsigned int AvailableSpace, unsigned int Required
     UIExecMenu(&InsuffSpaceScreen, 0, NULL, NULL);
 }
 
-void DisplayOutOfSpaceMessageHDD_APPS(unsigned int AvailableSpace, unsigned int RequiredSpace)
-{
-    unsigned int RequiredSpaceProcessed, AvailableSpaceProcessed;
-    unsigned char RequiredSpaceDisplayUnit, AvailableSpaceDisplayUnit;
-
-    RequiredSpaceDisplayUnit = ProcessSpaceValue(RequiredSpace, &RequiredSpaceProcessed);
-    AvailableSpaceDisplayUnit = ProcessSpaceValue(AvailableSpace, &AvailableSpaceProcessed);
-    UISetString(&InsuffSpaceScreen, INSUFF_SPC_SCREEN_ID_MESSAGE, GetUIString(SYS_UI_MSG_INSUF_FREE_SPC_HDD_APPS));
-    UISetLabel(&InsuffSpaceScreen, INSUFF_SPC_SCREEN_ID_AVAIL_SPC_UNIT, AvailableSpaceDisplayUnit);
-    UISetLabel(&InsuffSpaceScreen, INSUFF_SPC_SCREEN_ID_REQD_SPC_UNIT, RequiredSpaceDisplayUnit);
-    UISetValue(&InsuffSpaceScreen, INSUFF_SPC_SCREEN_ID_AVAIL_SPC, AvailableSpaceProcessed);
-    UISetValue(&InsuffSpaceScreen, INSUFF_SPC_SCREEN_ID_REQD_SPC, RequiredSpaceProcessed);
-
-    UIExecMenu(&InsuffSpaceScreen, 0, NULL, NULL);
-}
-
-void DisplayOutOfSpaceMessageHDD(unsigned int AvailableSpace, unsigned int RequiredSpace)
-{
-    unsigned int RequiredSpaceProcessed, AvailableSpaceProcessed;
-    unsigned char RequiredSpaceDisplayUnit, AvailableSpaceDisplayUnit;
-
-    RequiredSpaceDisplayUnit = ProcessSpaceValue(RequiredSpace, &RequiredSpaceProcessed);
-    AvailableSpaceDisplayUnit = ProcessSpaceValue(AvailableSpace, &AvailableSpaceProcessed);
-
-    // The base unit is MB.
-    RequiredSpaceDisplayUnit += 2;
-    AvailableSpaceDisplayUnit += 2;
-
-    UISetString(&InsuffSpaceScreen, INSUFF_SPC_SCREEN_ID_MESSAGE, GetUIString(SYS_UI_MSG_INSUF_FREE_SPC_HDD));
-    UISetLabel(&InsuffSpaceScreen, INSUFF_SPC_SCREEN_ID_AVAIL_SPC_UNIT, AvailableSpaceDisplayUnit);
-    UISetLabel(&InsuffSpaceScreen, INSUFF_SPC_SCREEN_ID_REQD_SPC_UNIT, RequiredSpaceDisplayUnit);
-    UISetValue(&InsuffSpaceScreen, INSUFF_SPC_SCREEN_ID_AVAIL_SPC, AvailableSpaceProcessed);
-    UISetValue(&InsuffSpaceScreen, INSUFF_SPC_SCREEN_ID_REQD_SPC, RequiredSpaceProcessed);
-
-    UIExecMenu(&InsuffSpaceScreen, 0, NULL, NULL);
-}
-
 void RedrawLoadingScreen(unsigned int frame)
 {
     short int xRel, x, y;

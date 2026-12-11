@@ -32,7 +32,6 @@ static const char *DefaultLanguageStringTable[SYS_UI_MSG_COUNT] = {
     "Failed to calculate free space on card.",
     "Insufficient free space on card.",
     "Insufficient free space on the HardDisk Drive.",
-    "Insufficient free space on in the APPS partition.",
     "Formatting memory card.\n\nPlease do not switch off the power or remove the card.",
     "Cleaning up memory card.\n\nPlease do not switch off the power or remove the card.",
     "Uninstalling FHDB.\n\nPlease do not switch off the power or disconnect the HDD unit.",

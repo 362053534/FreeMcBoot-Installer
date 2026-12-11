@@ -64,7 +64,6 @@ El contenido de dichas carpetas no debe ser manipulado a menos que estén marcad
 
 /INSTALL		- Contiene todos los archivos de instalacion
 	/APPS		- `(personalizable)` contiene los archivos que se copiarán a la carpeta `APPS` de la memory card
-	/APPS-HDD	- `(personalizable)` su contenido se copiará a la partición `PP.FHDB.APPS` del disco duro interno.
 	/BOOT		- `(personalizable)` su contenido se copiará a la carpeta `BOOT` de la memory card
 	/BOOT-HDD	- `(personalizable)` su contenido se copiará a `hdd0:__sysconf/FMCB` en el disco duro interno.
 	/SYS-CONF	- archivos de configuración y controladoras IRX

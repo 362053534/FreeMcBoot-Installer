@@ -125,16 +125,12 @@ float GetWorkerThreadProgress(void);
 
 int IsHDDBootingEnabled(void);
 
-int CreateAPPSPartition(void);
-int WriteAPPSPartitionAttributes(void);
-void DeleteAPPSPartition(void);
 
 int IsUnsupportedModel(void);
 int IsRareModel(void);
 int HDDCheckSMARTStatus(void);
 int HDDCheckSectorErrorStatus(void);
 int HDDCheckPartErrorStatus(void);
-int HDDCheckHasSpace(unsigned int PartSize);
 int HDDCheckStatus(void);
 
 void poweroffCallback(void *arg);

@@ -66,7 +66,6 @@ static int GetWorkerThreadCommand(const void **arg);
 static int DumpMemoryCard(int port, int slot, FILE *file, unsigned short int PagesPerCluster, const struct MCTools_McSpecData *McSpecData);
 static int RestoreMemoryCard(int port, int slot, FILE *file, const struct MCTools_McSpecData *McSpecData);
 static void WorkerThread(void *arg);
-static int LoadOSDFile(const char *path, void **pBuffer, int *pSize, int *pRSize);
 
 int GetBootDeviceID(void)
 {
@@ -1217,10 +1216,8 @@ static int GetAllBaseFileStats(char MGLetter, const char *RootFolder, struct Fil
 int PerformHDDInstallation(unsigned int flags)
 {
     struct FileCopyTarget *FileCopyList;
-    unsigned int NumFiles, NumDirectories, i, file, TotalRequiredSpaceForFiles, CurrNumFiles, CurrNumFolders;
+    unsigned int NumFiles, NumDirectories, i, file, TotalRequiredSpaceForFiles;
     int result;
-    unsigned int AvailableSpace, TotalRequiredSpace;
-    u32 FreeSectors;
     char RootFolder[256];
 
     getcwd(RootFolder, sizeof(RootFolder) - 8);
@@ -1297,55 +1294,6 @@ int PerformHDDInstallation(unsigned int flags)
         if (result >= 0) {
             if ((result = AddDirContentsToFileCopyList(RootFolder, "BOOT-HDD", "hdd0:__sysconf:pfs:/FMCB", 1, &FileCopyList, &NumFiles, &NumDirectories, &TotalRequiredSpaceForFiles)) < 0) {
                 DEBUG_PRINTF("AddDirContentsToFileCopyList (BOOT-HDD) failed: %d\n", result);
-            }
-        }
-
-        // Add files in the APPS-HDD folder to the file list.
-        if (result >= 0) {
-            CurrNumFiles = NumFiles;
-            CurrNumFolders = NumDirectories;
-
-            if ((result = AddDirContentsToFileCopyList(RootFolder, "APPS-HDD", "hdd0:PP.FHDB.APPS:pfs:", 1, &FileCopyList, &NumFiles, &NumDirectories, &TotalRequiredSpaceForFiles)) < 0) {
-                DEBUG_PRINTF("AddDirContentsToFileCopyList (APPS-HDD) failed: %d\n", result);
-            } else {
-                // Check if there is anything to copy (copy, only if the APPS-HDD folder exists).
-                if (CurrNumFiles < NumFiles || CurrNumFolders < NumDirectories) {
-                    // Calculate available and required space for the APPS partition.
-                    if (fileXioMount("pfs0:", "hdd0:PP.FHDB.APPS", FIO_MT_RDONLY) >= 0) {
-                        TotalRequiredSpace = CalculateRequiredSpace(FileCopyList, NumFiles, NumDirectories);
-
-                        AvailableSpace = fileXioDevctl("pfs0:", PDIOC_ZONEFREE, NULL, 0, NULL, 0) * fileXioDevctl("pfs0:", PDIOC_ZONESZ, NULL, 0, NULL, 0);
-                        if (AvailableSpace < TotalRequiredSpace) {
-                            DEBUG_PRINTF("Insuffient space on HDD-APPS: %u required, %u available\n", TotalRequiredSpace, AvailableSpace);
-                            DisplayOutOfSpaceMessageHDD_APPS(AvailableSpace, TotalRequiredSpace);
-                            result = -ENOSPC;
-                        }
-
-                        fileXioUmount("pfs0:");
-                    } else {
-                        // APPS partition may not exist. Determine if one can be created.
-                        if (HDDCheckHasSpace(128) == 0) {
-                            FreeSectors = 0;
-                            fileXioDevctl("hdd0:", HDIOC_FREESECTOR, NULL, 0, &FreeSectors, sizeof(FreeSectors));
-                            AvailableSpace = FreeSectors / 2048; // Sectors in MB = sectors * 512 / 1024 / 1024
-                            TotalRequiredSpace = 128;
-
-                            DEBUG_PRINTF("Insuffient space on HDD: %uMB required, %uMB available\n", TotalRequiredSpace, AvailableSpace);
-                            DisplayOutOfSpaceMessageHDD(AvailableSpace, TotalRequiredSpace);
-                            result = -ENOSPC;
-                        } else {
-                            if ((result = CreateAPPSPartition()) < 0) {
-                                DEBUG_PRINTF("CreateAPPSPartition failed: %d\n", result);
-                            } else {
-                                // Partition created successfully. Write attribute data.
-                                if ((result = WriteAPPSPartitionAttributes()) < 0) {
-                                    DEBUG_PRINTF("WriteAPPSPartitionAttributes failed: %d\n", result);
-                                    DeleteAPPSPartition();
-                                }
-                            }
-                        }
-                    }
-                }
             }
         }
 
@@ -2870,158 +2818,6 @@ float GetWorkerThreadProgress(void)
     return WorkerThreadProgress;
 }
 
-int CreateAPPSPartition(void)
-{
-    u32 ZoneSize;
-    u8 *fill;
-    int result, fd;
-
-    if ((fd = fileXioOpen("hdd0:PP.FHDB.APPS,,,128M,PFS", O_WRONLY | O_CREAT, 0644)) >= 0) {
-        if ((fill = memalign(64, 512)) != NULL) {
-            memset(fill, 0, 512);
-            fileXioWrite(fd, fill, 512);
-            fileXioClose(fd);
-            free(fill);
-
-            ZoneSize = 8192;
-            result = fileXioFormat("pfs:", "hdd0:PP.FHDB.APPS", &ZoneSize, sizeof(ZoneSize));
-        } else
-            result = -ENOMEM;
-    } else
-        result = fd;
-
-    return result;
-}
-
-enum OSD_RESOURCE_FILE_TYPES {
-    OSD_SYSTEM_CNF_INDEX = 0,
-    OSD_ICON_SYS_INDEX,
-    OSD_VIEW_ICON_INDEX,
-    OSD_DEL_ICON_INDEX,
-
-    NUM_OSD_FILES_ENTS
-};
-
-typedef struct
-{
-    int offset;
-    int size;
-} OSDResFileEnt_t;
-
-typedef struct PartAttributeAreaTable
-{
-    char magic[9]; /* "PS2ICON3D" */
-    unsigned char reserved[3];
-    int version; /* Must be zero. */
-    OSDResFileEnt_t FileEnt[NUM_OSD_FILES_ENTS];
-    unsigned char reserved2[464];
-} t_PartAttrTab __attribute__((packed));
-
-struct AttribFile
-{
-    void *buffer;
-    int rsize;
-};
-
-static int LoadOSDFile(const char *path, void **pBuffer, int *pSize, int *pRSize)
-{
-    u8 *buffer;
-    FILE *file;
-    int result, size, rsize;
-
-    if ((file = fopen(path, "rb")) != NULL) {
-        fseek(file, 0, SEEK_END);
-        size = ftell(file);
-        rsize = (size + 511) & ~511;
-        rewind(file);
-
-        if ((buffer = memalign(64, rsize)) != NULL) {
-            if (fread(buffer, 1, size, file) == size) {
-                memset(&buffer[size], 0, rsize - size);
-
-                result = 0;
-                *pBuffer = buffer;
-                *pSize = size;
-                *pRSize = rsize;
-            } else {
-                result = -EIO;
-                free(buffer);
-            }
-        } else
-            result = -ENOMEM;
-
-        fclose(file);
-    } else
-        result = -errno;
-
-    return result;
-}
-
-int WriteAPPSPartitionAttributes(void)
-{ // This signifies the end of the installation process.
-    u8 *buffer;
-    t_PartAttrTab *AttributeTable;
-    struct AttribFile files[NUM_OSD_FILES_ENTS];
-    u32 ZoneSize;
-    int result, fd, i;
-
-    if ((fd = fileXioOpen("hdd0:PP.FHDB.APPS", O_WRONLY, 0644)) >= 0) {
-        result = 0;
-        memset(files, 0, sizeof(files));
-
-        if ((AttributeTable = memalign(64, sizeof(t_PartAttrTab))) != NULL) {
-            memset(AttributeTable, 0, sizeof(AttributeTable));
-            memcpy(AttributeTable->magic, "PS2ICON3D", 9);
-
-            if (LoadOSDFile("INSTALL/SYSTEM/ASYSTEM.CNF", &files[OSD_SYSTEM_CNF_INDEX].buffer, &AttributeTable->FileEnt[OSD_SYSTEM_CNF_INDEX].size, &files[OSD_SYSTEM_CNF_INDEX].rsize) == 0 && LoadOSDFile("INSTALL/SYSTEM/AICON.SYS", &files[OSD_ICON_SYS_INDEX].buffer, &AttributeTable->FileEnt[OSD_ICON_SYS_INDEX].size, &files[OSD_ICON_SYS_INDEX].rsize) == 0 && LoadOSDFile("INSTALL/SYSTEM/AICON.ICN", &files[OSD_VIEW_ICON_INDEX].buffer, &AttributeTable->FileEnt[OSD_VIEW_ICON_INDEX].size, &files[OSD_VIEW_ICON_INDEX].rsize) == 0) {
-
-                AttributeTable->FileEnt[OSD_SYSTEM_CNF_INDEX].offset = sizeof(t_PartAttrTab);
-                AttributeTable->FileEnt[OSD_ICON_SYS_INDEX].offset = AttributeTable->FileEnt[OSD_SYSTEM_CNF_INDEX].offset + files[OSD_SYSTEM_CNF_INDEX].rsize;
-                AttributeTable->FileEnt[OSD_VIEW_ICON_INDEX].offset = AttributeTable->FileEnt[OSD_ICON_SYS_INDEX].offset + files[OSD_ICON_SYS_INDEX].rsize;
-
-                fileXioLseek(fd, sizeof(t_PartAttrTab), SEEK_SET);
-                for (i = 0; i < NUM_OSD_FILES_ENTS; i++) {
-                    if (AttributeTable->FileEnt[i].size == 0)
-                        continue;
-
-                    if (fileXioWrite(fd, files[i].buffer, files[i].rsize) != files[i].rsize) {
-                        result = -EIO;
-                        break;
-                    }
-                }
-
-                if (result == 0) {
-                    // Duplicate the list-view icon's entry for the delete icon
-                    AttributeTable->FileEnt[OSD_DEL_ICON_INDEX].offset = AttributeTable->FileEnt[OSD_VIEW_ICON_INDEX].offset;
-                    AttributeTable->FileEnt[OSD_DEL_ICON_INDEX].size = AttributeTable->FileEnt[OSD_VIEW_ICON_INDEX].size;
-
-                    fileXioLseek(fd, 0, SEEK_SET);
-                    if (fileXioWrite(fd, AttributeTable, sizeof(t_PartAttrTab)) != sizeof(t_PartAttrTab))
-                        result = -EIO;
-                }
-            }
-
-            for (i = 0; i < NUM_OSD_FILES_ENTS; i++) {
-                if (files[i].buffer != NULL)
-                    free(files[i].buffer);
-            }
-
-            free(AttributeTable);
-        } else
-            result = -ENOMEM;
-
-        fileXioClose(fd);
-    } else
-        result = fd;
-
-    return result;
-}
-
-void DeleteAPPSPartition(void)
-{
-    fileXioRemove("hdd0:PP.FHDB.APPS");
-}
-
 int IsUnsupportedModel(void)
 {
     FILE *file;
@@ -3077,42 +2873,6 @@ int HDDCheckSectorErrorStatus(void)
 int HDDCheckPartErrorStatus(void)
 {
     return (fileXioDevctl("hdd0:", APA_DEVCTL_GET_ERROR_PART_NAME, NULL, 0, NULL, 0) != 0);
-}
-
-int HDDCheckHasSpace(unsigned int PartSize) // Partition size in MBytes
-{
-    iox_dirent_t dirent;
-    int result, fd;
-    u32 total, used, required, size;
-
-    result = 0;
-    used = 0;
-    required = PartSize * (1024 * 1024 / 512);
-    // Check if there is an empty partition that can be used. At the same time, calculate the amount of space used.
-    if ((fd = fileXioDopen("hdd0:")) >= 0) {
-        while (fileXioDread(fd, &dirent) > 0) {
-            size = dirent.stat.size;
-            used += size;
-
-            if (dirent.stat.mode == APA_TYPE_FREE) {
-                if (size >= required) { // There is an empty partition that can be used. No need to continue!
-                    result = 1;
-                    break;
-                }
-            }
-        }
-
-        fileXioDclose(fd);
-    } else
-        result = fd;
-
-    // No? Check unused areas.
-    if (result == 0) {
-        total = fileXioDevctl("hdd0:", APA_DEVCTL_TOTAL_SECTORS, NULL, 0, NULL, 0);
-        result = ((used % required) == 0 && (used + required < total));
-    }
-
-    return result;
 }
 
 int HDDCheckStatus(void)

@@ -19,7 +19,7 @@ do
     cp -r $subdir/INSTALL/ $NEWDIR/INSTALL/
     echo $SHA8>$NEWDIR/lang/commit.txt
     echo "title=FreeMcBoot v$subdir FGOPL" >$NEWDIR/title.cfg
-    echo "boot=FMCBInstaller.elf">>$NEWDIR/title.cfg
+    echo "boot=FMCBInstaller_EXFAT.elf">>$NEWDIR/title.cfg
     cp FMCBInstaller.elf $NEWDIR/
     cp FMCBInstaller_EXFAT.elf $NEWDIR/
     7z a -t7z -r ../FMCB-$subdir.7z $NEWDIR/*
